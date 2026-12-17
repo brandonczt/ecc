@@ -7,7 +7,7 @@ from pathlib import Path
 
 MIN_YOSYS_VERSION: tuple[int, ...] = (0, 67)
 MIN_YOSYS_VERSION_STR = "0.67"
-_YOSYS_VERSION_RE = re.compile(r"^(?:Yosys\s+)?(\d+(?:\.\d+)+)(?:\+\d+)?(?=$|\s)")
+_YOSYS_VERSION_RE = re.compile(r"^(?:Yosys\s+)?(\d+(?:\.\d+)+)(?:\+(?:\d+|post))?(?=$|\s)")
 
 
 def _sanitize_loader_env(env: dict[str, str]) -> dict[str, str]:

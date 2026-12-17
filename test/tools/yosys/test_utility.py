@@ -158,6 +158,7 @@ def test_extract_and_parse_yosys_version():
 def test_check_yosys_version_accepts_min_and_newer(monkeypatch):
     for banner, expected_ver in (
         ("Yosys 0.67 (git sha1 abcdef)", "0.67"),
+        ("Yosys 0.67+post (git sha1 22c15a7ecd53437f18f67c72572bd693f78357ca)", "0.67+post"),
         ("Yosys 0.70+16 (git sha1 3bb533450, Release)", "0.70+16"),
     ):
         monkeypatch.setattr(

@@ -18,6 +18,7 @@ from chipcompiler.engine.workspace.backup import complete_refresh_exchange
 from chipcompiler.engine.workspace.spec import validate_workspace_spec
 from chipcompiler.params import carried_parameters, invalid_carried_parameters
 from chipcompiler.rtl2gds import get_flow_builders
+from chipcompiler.utility.filelist import rtl_filelist_lines
 
 PENDING_REFRESH_SNAPSHOT = "engineering-snapshot.refresh-pending.json"
 
@@ -192,20 +193,20 @@ def _create_workspace_from_spec(
 
     generated_filelist: str | None = None
     generated_pdk_config: str | None = None
-    if len(rtl_paths) > 1:
-        with tempfile.NamedTemporaryFile(
-            "w", encoding="utf-8", suffix=".f", delete=False
-        ) as handle:
-            handle.write("\n".join(rtl_paths) + "\n")
-            generated_filelist = handle.name
-    if isinstance(pdk, PDK):
-        with tempfile.NamedTemporaryFile(
-            "w", encoding="utf-8", suffix=".json", delete=False
-        ) as handle:
-            json.dump(_pdk_config(pdk), handle)
-            generated_pdk_config = handle.name
-
     try:
+        if len(rtl_paths) > 1:
+            with tempfile.NamedTemporaryFile(
+                "w", encoding="utf-8", suffix=".f", delete=False
+            ) as handle:
+                generated_filelist = handle.name
+                handle.writelines(rtl_filelist_lines(rtl_paths))
+        if isinstance(pdk, PDK):
+            with tempfile.NamedTemporaryFile(
+                "w", encoding="utf-8", suffix=".json", delete=False
+            ) as handle:
+                generated_pdk_config = handle.name
+                json.dump(_pdk_config(pdk), handle)
+
         workspace = create_workspace(
             directory=target,
             origin_def=input_paths.get("def", ""),

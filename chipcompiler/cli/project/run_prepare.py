@@ -163,50 +163,22 @@ def _workspace_failed_result(run_name: str, run_dir: str, reason: str | None) ->
     return CommandResult.err([record])
 
 
-def _materialize_rtl_filelist(cfg) -> str:
-    """Write the declared multi-entry rtl list as one generated filelist.
-
-    Paths resolve against the project directory, mirroring resolve_rtl's
-    single-source rule. Entries that are themselves filelists (``.f``) are
-    expanded in place — a nested filelist copied verbatim would be fed to
-    synthesis as an HDL source, silently dropping everything it names. The
-    file is named ``filelist`` so the frozen origin copy is the same name
-    ``load_workspace`` restores on reopen (a random temp basename would be
-    lost, silently narrowing a resumed workspace to the first RTL source).
-    Returns the filelist path.
-    """
+def _materialize_rtl_filelist(paths: tuple[str, ...]) -> str:
+    """Stage the combined RTL inputs under the conventional origin/filelist name."""
+    import shutil
     import tempfile
 
-    from chipcompiler.cli.project.config import FILELIST_SUFFIXES, _resolve_path
-    from chipcompiler.utility.filelist import (
-        parse_filelist,
-        parse_incdir_directives,
-    )
-    from chipcompiler.utility.filelist import (
-        resolve_path as resolve_filelist_entry,
-    )
+    from chipcompiler.utility.filelist import rtl_filelist_lines
 
     temp_dir = tempfile.mkdtemp(prefix="ecc-rtl-")
     filelist_path = os.path.join(temp_dir, "filelist")
-    with open(filelist_path, "w", encoding="utf-8") as f:
-        for entry in cfg.design_rtl:
-            resolved_entry = _resolve_path(cfg.project_dir, entry)
-            if os.path.splitext(resolved_entry)[1].lower() in FILELIST_SUFFIXES:
-                nested_dir = os.path.dirname(resolved_entry)
-                for nested in parse_filelist(resolved_entry):
-                    f.write(_quote_filelist_path(resolve_filelist_entry(nested, nested_dir)) + "\n")
-                # Keep the nested file's include directives (rebased to
-                # absolute): dropping them silently breaks `include sources.
-                for incdir in parse_incdir_directives(resolved_entry):
-                    f.write(f"+incdir+{resolve_filelist_entry(incdir, nested_dir)}\n")
-            else:
-                f.write(_quote_filelist_path(resolved_entry) + "\n")
+    try:
+        with open(filelist_path, "w", encoding="utf-8") as handle:
+            handle.writelines(rtl_filelist_lines(paths))
+    except Exception:
+        shutil.rmtree(temp_dir, ignore_errors=True)
+        raise
     return filelist_path
-
-
-def _quote_filelist_path(path: str) -> str:
-    """Quote a filelist entry containing whitespace (Slang requires it)."""
-    return f'"{path}"' if any(ch.isspace() for ch in path) else path
 
 
 def create_command_spec(command_input, run_name: str) -> dict:
@@ -410,7 +382,7 @@ def execute_fresh_run(
         # materialize them as one generated filelist for creation. A failure
         # here must not strand a partial run target for the next run.
         try:
-            generated_filelist = _materialize_rtl_filelist(cfg)
+            generated_filelist = _materialize_rtl_filelist(inputs.rtl)
         except Exception as exc:
             return failed_workspace(str(exc))
         input_filelist = generated_filelist

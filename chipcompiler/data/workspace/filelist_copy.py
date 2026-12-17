@@ -106,11 +106,11 @@ def copy_filelist_with_sources(input_filelist: str, workspace_dir: str, logger=N
                 continue
 
         dst_file = os.path.join(origin_dir, rel_path)
-        if _copy_file_safely(norm_abs, dst_file, origin_root, logger, src_path):
-            copied_files.add(rel_path)
-            if contained is None:
-                rewritten_sources[norm_abs] = rel_path
-            stats["copied"] += 1
+        _copy_file_safely(norm_abs, dst_file, origin_root, logger, src_path)
+        copied_files.add(rel_path)
+        if contained is None:
+            rewritten_sources[norm_abs] = rel_path
+        stats["copied"] += 1
 
     for incdir_path in incdir_paths:
         abs_incdir = resolve_path(incdir_path, filelist_base)
@@ -170,9 +170,9 @@ def copy_filelist_with_sources(input_filelist: str, workspace_dir: str, logger=N
 
                 dst_file = os.path.join(origin_dir, rel_from_filelist)
                 context = f"+incdir/{src_file}"
-                if _copy_file_safely(src_file, dst_file, origin_root, logger, context):
-                    copied_files.add(rel_from_filelist)
-                    stats["incdir_copied"] += 1
+                _copy_file_safely(src_file, dst_file, origin_root, logger, context)
+                copied_files.add(rel_from_filelist)
+                stats["incdir_copied"] += 1
 
     new_filelist = os.path.join(origin_dir, os.path.basename(input_filelist))
     try:
@@ -247,18 +247,12 @@ def _copy_file_safely(
     origin_root: Path,
     logger,
     context: str,
-) -> bool:
+) -> None:
     """Copy *src* to *dst*, rejecting any destination outside *origin_root*."""
     resolved_dst = Path(dst).resolve()
     if not resolved_dst.is_relative_to(origin_root):
         raise ValueError(f"Refusing to copy filelist entry outside workspace origin: {context}")
-    try:
-        os.makedirs(os.path.dirname(dst), exist_ok=True)
-        shutil.copy2(src, dst)
-        if logger:
-            logger.debug(f"Copied: {src} -> {dst}")
-        return True
-    except OSError as e:
-        if logger:
-            logger.error(f"Error copying {context}: {e}")
-        return False
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    shutil.copy2(src, dst)
+    if logger:
+        logger.debug(f"Copied: {src} -> {dst}")

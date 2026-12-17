@@ -23,6 +23,7 @@ Example filelist content:
 """
 
 import os
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 FILELIST_SUFFIXES = {".f", ".fl", ".filelist"}
@@ -179,6 +180,24 @@ def resolve_path(path: str, base_dir: str) -> str:
     if os.path.isabs(path):
         return path
     return os.path.abspath(os.path.join(base_dir, path))
+
+
+def rtl_filelist_lines(paths: Iterable[str]) -> Iterator[str]:
+    """Combine ordered RTL inputs, rebasing each list relative to its own directory."""
+
+    def quote(path: str) -> str:
+        return f'"{path}"' if any(ch.isspace() for ch in path) else path
+
+    for path in paths:
+        path = os.path.abspath(path)
+        if os.path.splitext(path)[1].lower() not in FILELIST_SUFFIXES:
+            yield quote(path) + "\n"
+            continue
+        base = os.path.dirname(path)
+        for source in parse_filelist(path):
+            yield quote(resolve_path(source, base)) + "\n"
+        for incdir in parse_incdir_directives(path):
+            yield f"+incdir+{quote(resolve_path(incdir, base))}\n"
 
 
 def validate_filelist(filelist_path: str) -> tuple[list[str], list[str]]:

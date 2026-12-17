@@ -62,24 +62,10 @@ def persist_origin_inputs(
     # running it first lets the golden collision check below refuse an
     # ambiguous layout instead of the copy silently overwriting the golden
     # file with RTL source content.
-    input_filelist_path = Path(input_filelist) if input_filelist else None
-    if input_filelist_path and input_filelist_path.exists():
-        try:
-            # Use new copy_filelist_with_sources to copy filelist + all RTL files
-            workspace.design.input_filelist = Path(
-                copy_filelist_with_sources(
-                    input_filelist=str(input_filelist_path),
-                    workspace_dir=str(workspace_dir),
-                    logger=workspace.logger,
-                )
-            )
-        except Exception as e:
-            workspace.logger.error(f"Failed to copy filelist sources: {e}")
-            workspace.logger.warning("Falling back to copying only filelist file")
-            # Fallback: copy only filelist file (backward compatibility)
-            target = origin_dir / input_filelist_path.name
-            shutil.copy(input_filelist_path, target)
-            workspace.design.input_filelist = target
+    if input_filelist:
+        workspace.design.input_filelist = Path(
+            copy_filelist_with_sources(str(input_filelist), str(workspace_dir), workspace.logger)
+        )
 
     golden_verilog_path = Path(golden_verilog) if golden_verilog else None
     if golden_verilog_path and golden_verilog_path.exists():
